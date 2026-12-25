@@ -33,7 +33,7 @@ cd promptarmor
 ## Run
 
 ```bash
-python detector.py
+python detection.py
 ```
 
 ## Future Improvements
