@@ -10,6 +10,18 @@ def _normalize(s):
     return s
 
 
+def _is_delimiter(pattern):
+    """True for markup-style patterns such as <system> or \\[INST\\]."""
+    return re.search(r"[<>\[\]]", pattern) is not None
+
+
+def _with_word_boundaries(pattern):
+    """Stop phrases matching inside longer words ("act as" in "contact assured")."""
+    if _is_delimiter(pattern):
+        return pattern
+    return rf"\b(?:{pattern})\b"
+
+
 def detect_prompt_injection(text):
     """Return list of matches with similarity percentages.
 
@@ -29,7 +41,7 @@ def detect_prompt_injection(text):
         norm_pat = _normalize(pattern)
 
         # collect any exact regex matches first
-        found_matches = list(re.finditer(pattern, text, re.IGNORECASE))
+        found_matches = list(re.finditer(_with_word_boundaries(pattern), text, re.IGNORECASE))
 
         if found_matches:
             for m in found_matches:
@@ -47,7 +59,9 @@ def detect_prompt_injection(text):
                     'score': score,
                     'type': 'exact',
                 })
-        else:
+        elif not _is_delimiter(pattern):
+            # Delimiters are exact-only: without their brackets, "<system>" is
+            # just the ordinary word "system".
             # no exact regex match — compute best fuzzy match against the whole text and n-grams
             best_ratio = 0.0
             best_window = None
@@ -102,7 +116,7 @@ if __name__ == "__main__":
     findings = detect_prompt_injection(user_input)
 
     # configurable threshold for reporting
-    REPORT_THRESHOLD = 25.0
+    REPORT_THRESHOLD = 85.0
 
     # filter findings to only those with a meaningful score
     reported = [f for f in findings if f['score'] >= REPORT_THRESHOLD]
